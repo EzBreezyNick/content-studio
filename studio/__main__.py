@@ -4,6 +4,7 @@
   content-studio scan PATH       add a folder as a source and scan it (read-only)
   content-studio demo            render the built-in pipeline demo
   content-studio render RECIPE   render a recipe JSON file and export the Resolve project
+  content-studio mcp-config      print the entry that connects Claude to the toolbox
 """
 
 from __future__ import annotations
@@ -63,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--no-cloud-ai", action="store_true", help="never send anything from this folder to cloud AI")
     d = sub.add_parser("demo", help="render the pipeline demo")
     d.add_argument("--encoder", default="auto", help="auto | libx264 | h264_nvenc")
+    mc = sub.add_parser("mcp-config", help="print the Claude Desktop / Claude Code config entry for the toolbox")
+    mc.add_argument("--export-dir", default="", help="where finished MP4s are copied (e.g. the X10 drive)")
+    mc.add_argument("--backup-dir", default="", help="second copy of finished MP4s (e.g. Dropbox\\Finished)")
     r = sub.add_parser("render", help="render a recipe JSON")
     r.add_argument("recipe")
     r.add_argument("--out", default=None)
@@ -89,6 +93,15 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "demo":
         from .demo import run_demo
         print(json.dumps(run_demo(settings.home / "demo", encoder=args.encoder), indent=2))
+    elif args.cmd == "mcp-config":
+        env = {"PYTHONUTF8": "1"}
+        if args.export_dir:
+            env["CS_EXPORT_DIR"] = args.export_dir
+        if args.backup_dir:
+            env["CS_BACKUP_DIR"] = args.backup_dir
+        entry = {"content-studio": {"command": sys.executable, "args": ["-m", "studio.mcp_server"],
+                                    "cwd": str(Path(__file__).resolve().parent.parent), "env": env}}
+        print(json.dumps({"mcpServers": entry}, indent=2))
     elif args.cmd == "render":
         from .edit.export_otio import export_project
         from .edit.recipe import EditRecipe

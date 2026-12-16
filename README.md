@@ -23,6 +23,17 @@ powershell -ExecutionPolicy Bypass -File setup.ps1
 
 Then open **Content Studio** from the desktop shortcut.
 
+## Updating
+
+```powershell
+cd "$HOME\Documents\ContentStudio"; powershell -ExecutionPolicy Bypass -File update.ps1
+```
+
+## Connect Claude to the toolbox
+
+`python -m studio mcp-config --export-dir "E:\Finished" --backup-dir "C:\Users\you\Dropbox\Finished"`
+prints the entry to add to Claude Desktop's config (Settings → Developer → Edit Config).
+
 ## Commands
 
 ```

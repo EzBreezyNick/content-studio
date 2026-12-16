@@ -37,24 +37,46 @@ needs to be tested in Resolve. All of these are kept in the recipe and applied b
 **The recipe is the source of truth.** Every edit is a versioned JSON recipe in the catalog. Renders and Resolve
 timelines are outputs that can be rebuilt at any time, even if the editing engine changes.
 
-## AI model plan (not built yet)
+## Direction (Dec 16, 2026)
 
-| Job | Where it runs | Model |
+Claude is the editor; DaVinci Resolve Studio is the workspace; Content Studio is Claude's toolbox.
+
+```
+ Claude Desktop / Claude Code
+   ├── DaVinci Resolve Studio (built-in AI connection): builds real, trimmable timelines
+   └── Content Studio toolbox (studio/mcp_server.py, local)
+         library + shoots     search_media, library_status, shoot_status, get_shoot, free_up_shoot
+         talk mode            transcribe_clip, talk_cut_list, recipe_from_cut_list
+         action mode          find_action_moments, view_moment, view_clip
+         edits                save_edit, render_edit (FFmpeg preview/final + .otio fallback)
+```
+
+* **Talk mode** (interviews, vlogs, to-camera): faster-whisper large-v3 on the RTX GPU gives word timestamps;
+  a first-pass cut list removes filler, dead air, false starts and earlier takes (keeps the last); Claude reviews
+  it for story and the user approves before anything is built.
+* **Action mode** (riding, cars, travel): one fast FFmpeg pass per clip measures motion, shot cuts and loudness;
+  windows are ranked across the shoot and Claude looks at contact strips before choosing. Energy is a shortlist,
+  not the decision.
+* **Shoots** live in Dropbox, usually online-only. `get_shoot` pins a folder (Windows "make available offline"),
+  `free_up_shoot` releases it. Nothing is moved or deleted.
+* **Finished videos** are copied to `CS_EXPORT_DIR` (the X10) and `CS_BACKUP_DIR` (e.g. Dropbox\Finished).
+* All analysis is cached by content fingerprint + model, so a clip is never analysed twice.
+
+Why faster-whisper instead of WhisperX: same Whisper models and word timestamps, but no PyTorch, so GPU support on
+Windows is a pip install of the CUDA libraries rather than swapping torch builds.
+
+## Models
+
+| Job | Where | Model |
 |---|---|---|
-| Creative director: story concepts, edit plans, revisions | Cloud | Claude (Opus for story/edit planning, Sonnet for routine passes, Haiku for cheap bulk tagging) via the Anthropic API |
-| Looking at footage | Cloud, selective | Claude vision on sampled frames + transcript (Claude reads images, not video files) |
-| Speech transcription | Local, RTX 4060 | faster-whisper |
-| Scene/shot detection | Local | PySceneDetect |
-| Visual search embeddings | Local, RTX 4060 | CLIP/SigLIP-family image embeddings |
-| Face matching | Local, opt-in only | to be decided with privacy controls |
+| Creative decisions, story, cut review | Claude (user's plan via Claude Desktop/Code) | Claude Opus/Sonnet |
+| Looking at footage | Claude vision on contact strips (Claude reads images, not video) | same |
+| Transcription | Local GPU | faster-whisper large-v3 (CPU fallback: small) |
+| Motion / cuts / loudness | Local | FFmpeg filters |
 
-Rules: local first; only selected frames/audio go to the cloud; folders can be excluded from cloud AI
-(`sources.allow_cloud_ai`); every analysis is cached by content fingerprint and model in `analyses` so unchanged
-media is never paid for twice.
+## Next
 
-## Next stages
-
-1. Run on the real PC; scan a Dropbox sample folder (cloud-only detection check).
-2. Local analysis: transcription, scene detection, embeddings, cached in `analyses`.
-3. AI director v1: Claude reads the catalog + analysis, proposes stories, writes a recipe, renders a first draft.
-4. Review/feedback loop and creative profile.
+1. Resolve Studio timeline builder (via Resolve's AI connection) for talk and action cuts.
+2. Captions + hooks per account; content calendar (Google Sheet).
+3. Visual search embeddings and sharpness/face scoring for better action picks.
+4. Music: beat detection and cutting on the beat.

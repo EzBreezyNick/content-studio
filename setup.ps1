@@ -32,12 +32,22 @@ if (-not (Have "ffmpeg")) {
   Refresh-Path
 }
 
+# Git (for one-command updates: git pull)
+Refresh-Path
+if (-not (Have "git")) {
+  Write-Host "Installing Git..."
+  winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements --silent
+  Refresh-Path
+}
+
 # Virtual environment + package
 if (-not (Test-Path ".venv\Scripts\python.exe")) {
   & ([scriptblock]::Create("$py -m venv .venv"))
 }
 & .venv\Scripts\python.exe -m pip install --upgrade pip --quiet
-& .venv\Scripts\python.exe -m pip install -e ".[desktop,dev]" --quiet
+$extras = "desktop,dev"
+if (Have "nvidia-smi") { $extras += ",gpu" }   # CUDA libraries for GPU transcription
+& .venv\Scripts\python.exe -m pip install -e ".[$extras]" --quiet
 Write-Host "Installed Content Studio into .venv" -ForegroundColor Green
 
 # Desktop shortcut (on the OneDrive Desktop too, if Desktop is synced by OneDrive)

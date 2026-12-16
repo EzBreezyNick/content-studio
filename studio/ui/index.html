@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="nav">
+  <div class="brand">Content<span>Studio</span></div>
+  <nav>
+    <a href="#dashboard" data-view="dashboard" class="active">Dashboard</a>
+    <a href="#library" data-view="library">Media Library</a>
+    <a href="#edits" data-view="edits">Edits &amp; Drafts</a>
+    <a href="#sources" data-view="sources">Sources &amp; Storage</a>
+  </nav>
+  <div class="nav-foot" id="jobBox"></div>
+</aside>
+
+<main>
+  <!-- Dashboard -->
+  <section id="view-dashboard" class="view active">
+    <h1>Dashboard</h1>
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <h2>Getting started</h2>
+      <ol class="steps">
+        <li>Run the <b>pipeline demo</b> to confirm rendering works on this PC.
+          <button id="demoBtn" class="primary">Run pipeline demo</button></li>
+        <li>Add a footage folder under <a href="#sources">Sources &amp; Storage</a> and scan it. Scans are read-only: nothing is moved, renamed or deleted, and cloud-only Dropbox/iCloud files are cataloged without downloading them.</li>
+        <li>Browse what was found in the <a href="#library">Media Library</a>.</li>
+      </ol>
+    </div>
+    <div class="card" id="toolsCard"></div>
+  </section>
+
+  <!-- Library -->
+  <section id="view-library" class="view">
+    <div class="toolbar">
+      <h1>Media Library</h1>
+      <input id="q" type="search" placeholder="Search filename, folder, camera...">
+      <select id="fType"><option value="">All types</option><option value="video">Video</option><option value="image">Photos</option><option value="audio">Audio</option></select>
+      <select id="fAvail"><option value="">Any location</option><option value="local">On this PC</option><option value="cloud_only">Cloud only</option><option value="pinned">Kept offline</option></select>
+      <select id="fOrient"><option value="">Any shape</option><option value="landscape">Horizontal</option><option value="portrait">Vertical</option></select>
+      <select id="fSort"><option value="recorded">Newest</option><option value="duration">Longest</option><option value="size">Largest</option><option value="name">Name</option></select>
+    </div>
+    <div class="muted" id="libCount"></div>
+    <div class="grid" id="grid"></div>
+    <div class="pager"><button id="more">Load more</button></div>
+  </section>
+
+  <!-- Edits -->
+  <section id="view-edits" class="view">
+    <h1>Edits &amp; Drafts</h1>
+    <div id="projects"></div>
+  </section>
+
+  <!-- Sources -->
+  <section id="view-sources" class="view">
+    <h1>Sources &amp; Storage</h1>
+    <div class="card">
+      <h2>Add a footage folder</h2>
+      <p class="muted">Paste a folder path, e.g. <code>C:\Users\you\Dropbox\Videos</code> or <code>E:\DCIM</code>.</p>
+      <div class="row">
+        <input id="srcPath" placeholder="Folder path">
+        <input id="srcLabel" placeholder="Name (optional)" style="max-width:220px">
+        <label class="chk"><input type="checkbox" id="srcNoAI"> Never send to cloud AI</label>
+        <button id="addSrc" class="primary">Add &amp; scan</button>
+      </div>
+      <div id="srcMsg" class="muted"></div>
+    </div>
+    <div class="card"><h2>Sources</h2><table id="srcTable"></table></div>
+    <div class="card"><h2>Duplicates</h2><div id="dups" class="muted">None found yet.</div></div>
+  </section>
+</main>
+
+<div id="player" class="modal hidden">
+  <div class="modal-body">
+    <button class="close" id="closePlayer">&times;</button>
+    <video id="video" controls></video>
+    <div id="playerInfo" class="muted"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

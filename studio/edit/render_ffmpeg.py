@@ -154,8 +154,13 @@ def _text_filters(layers: list[TextLayer], spec: OutputSpec, tmp: Path, font: st
     for n, layer in enumerate(layers):
         scale = {"title": 0.085, "caption": 0.055, "label": 0.04}[layer.kind]
         fs = int(base * scale * layer.size)
+        if layer.kind == "title":
+            # Keep short titles on one line by shrinking them to fit the frame width.
+            fs = min(fs, int(spec.width * 0.86 / (0.6 * max(1, len(layer.text)))))
+            fs = max(fs, int(base * 0.045))
         tf = tmp / f"text{n}.txt"
-        tf.write_text(_wrap(layer.text, spec, fs), encoding="utf-8")
+        # newline="\n": on Windows the default would write CRLF, which drawtext draws as an extra gap.
+        tf.write_text(_wrap(layer.text, spec, fs), encoding="utf-8", newline="\n")
         y = {
             "top": "h*0.12",
             "center": "(h-text_h)/2",

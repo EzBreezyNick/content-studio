@@ -44,7 +44,7 @@ python -m studio render edit.recipe.json
 python -m pytest                 # tests
 ```
 
-Data (catalog, thumbnails, renders, projects) lives in `%LOCALAPPDATA%\ContentStudio`.
+Data (catalog, thumbnails, renders, projects) lives in `Documents\ContentStudio Data`.
 Set `CONTENT_STUDIO_HOME` to move it, for example onto the X10 SSD.
 
 ## Safety rules built in

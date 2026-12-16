@@ -2,7 +2,7 @@
 
 Content Studio never writes into your footage folders. Everything it creates
 (the catalog database, thumbnails, renders, project files) lives under one
-data directory, which defaults to %LOCALAPPDATA%\\ContentStudio on Windows and
+data directory, which defaults to Documents\\ContentStudio Data on Windows and
 can be moved (for example onto the X10 SSD) with the CONTENT_STUDIO_HOME
 environment variable.
 """
@@ -21,8 +21,10 @@ def _default_home() -> Path:
     if env:
         return Path(env).expanduser()
     if sys.platform == "win32":
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        return Path(base) / "ContentStudio"
+        # Not AppData: apps installed as Windows packages (including the Claude app) get a private,
+        # redirected AppData, so the same path would point at different files depending on who
+        # launched Content Studio. A normal folder is the same for everyone.
+        return Path.home() / "Documents" / "ContentStudio Data"
     return Path.home() / ".content-studio"
 
 

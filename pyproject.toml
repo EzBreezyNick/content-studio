@@ -10,6 +10,7 @@ dependencies = [
     "opentimelineio>=0.17",
     "mcp>=1.9",
     "faster-whisper>=1.1",
+    "av<17",  # faster-whisper 1.2.x breaks on PyAV 17+ (metadata_errors)
 ]
 
 [project.optional-dependencies]

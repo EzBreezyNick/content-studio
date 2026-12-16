@@ -17,6 +17,12 @@ from pathlib import Path
 from ..config import require_tool
 from ..probe import run
 
+# Words Whisper should spell right. Extend in <data dir>/vocabulary.txt (one term per line).
+DEFAULT_VOCAB = [
+    "SEMA", "Driven Studios", "Young Breezy World", "Sick Air", "BMW", "i8", "M3", "M4", "B58", "S58",
+    "Porsche", "GT3", "Mercedes-AMG", "Audi", "Toyota Supra", "Honda", "Subaru", "LS swap", "turbo",
+    "wheel horsepower", "dyno", "widebody", "coilovers", "booth", "GoPro", "DJI", "snowboarding",
+]
 GPU_MODEL = "large-v3"
 CPU_MODEL = "small"
 
@@ -60,8 +66,12 @@ def _model(name: str, dev: str, compute: str):
 
 
 def model_id() -> str:
+    """Cache key: model + precision + vocabulary (editing vocabulary.txt re-transcribes on next request)."""
+    import hashlib
+
     dev, compute, name = device()
-    return f"faster-whisper:{name}:{compute}"
+    vh = hashlib.sha1("|".join(vocabulary()).encode()).hexdigest()[:8]
+    return f"faster-whisper:{name}:{compute}:vocab-{vh}"
 
 
 def extract_audio(src: Path, dest: Path) -> Path:
@@ -70,6 +80,16 @@ def extract_audio(src: Path, dest: Path) -> Path:
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or "audio extraction failed")
     return dest
+
+
+def vocabulary() -> list[str]:
+    from ..config import get_settings
+
+    words = list(DEFAULT_VOCAB)
+    f = get_settings().home / "vocabulary.txt"
+    if f.is_file():
+        words += [w.strip() for w in f.read_text(encoding="utf-8").splitlines() if w.strip() and not w.startswith("#")]
+    return list(dict.fromkeys(words))
 
 
 def transcribe(path: Path, language: str | None = None) -> dict:
@@ -88,6 +108,7 @@ def transcribe(path: Path, language: str | None = None) -> dict:
         segments, info = model.transcribe(
             str(wav), language=language, word_timestamps=True, vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 300}, condition_on_previous_text=False,
+            hotwords=", ".join(vocabulary()),
         )
         segs, words = [], []
         for s in segments:

@@ -9,6 +9,7 @@ normalize loudness, encode H.264/AAC.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -48,6 +49,20 @@ def _has_audio(path: str) -> bool:
         return bool(json.loads(res.stdout or "{}").get("streams"))
     except json.JSONDecodeError:
         return False
+
+
+@lru_cache(maxsize=1)
+def _ffmpeg_major() -> int:
+    res = run([require_tool("ffmpeg"), "-hide_banner", "-version"])
+    m = re.search(r"ffmpeg version (?:n)?(\d+)\.", res.stdout or "")
+    return int(m.group(1)) if m else 0
+
+
+def _filter_script_args(path: Path) -> list[str]:
+    """FFmpeg 7.1+ reads option values from files with '-/opt'; 8+ removed -filter_complex_script."""
+    if _ffmpeg_major() >= 7:
+        return ["-/filter_complex", str(path)]
+    return ["-filter_complex_script", str(path)]
 
 
 @lru_cache(maxsize=1)
@@ -222,7 +237,7 @@ def build_command(recipe: EditRecipe, spec: OutputSpec, output: Path, tmp: Path,
     graph_file = tmp / f"graph_{spec.name}.txt"
     graph_file.write_text(";\n".join(g), encoding="utf-8")
 
-    cmd += ["-filter_complex_script", str(graph_file), "-map", "[vout]", "-map", "[aout]"]
+    cmd += _filter_script_args(graph_file) + ["-map", "[vout]", "-map", "[aout]"]
     if encoder == "h264_nvenc":
         cmd += ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "21", "-b:v", "0"]
     else:

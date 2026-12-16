@@ -68,6 +68,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", default=None)
     args = ap.parse_args(argv)
     settings = get_settings()
+    if sys.stdout is None or sys.stderr is None:
+        # Started with pythonw.exe (no console): send output to a log file instead.
+        log = open(settings.home / "content-studio.log", "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
 
     if args.cmd in (None, "serve"):
         _serve(open_window=not getattr(args, "no_window", False))

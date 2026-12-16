@@ -40,14 +40,17 @@ if (-not (Test-Path ".venv\Scripts\python.exe")) {
 & .venv\Scripts\python.exe -m pip install -e ".[desktop,dev]" --quiet
 Write-Host "Installed Content Studio into .venv" -ForegroundColor Green
 
-# Desktop shortcut
-$desktop = [Environment]::GetFolderPath("Desktop")
-$lnk = Join-Path $desktop "Content Studio.lnk"
+# Desktop shortcut (on the OneDrive Desktop too, if Desktop is synced by OneDrive)
+$desktops = @([Environment]::GetFolderPath("Desktop"))
+if ($env:OneDrive -and (Test-Path (Join-Path $env:OneDrive "Desktop"))) { $desktops += (Join-Path $env:OneDrive "Desktop") }
 $ws = New-Object -ComObject WScript.Shell
-$s = $ws.CreateShortcut($lnk)
-$s.TargetPath = Join-Path $PSScriptRoot ".venv\Scripts\pythonw.exe"
-$s.Arguments = "-m studio"
-$s.WorkingDirectory = $PSScriptRoot
-$s.Save()
-Write-Host "Desktop shortcut created: $lnk" -ForegroundColor Green
+foreach ($desktop in ($desktops | Select-Object -Unique)) {
+  $lnk = Join-Path $desktop "Content Studio.lnk"
+  $s = $ws.CreateShortcut($lnk)
+  $s.TargetPath = Join-Path $PSScriptRoot ".venv\Scripts\pythonw.exe"
+  $s.Arguments = "-m studio"
+  $s.WorkingDirectory = $PSScriptRoot
+  $s.Save()
+  Write-Host "Desktop shortcut created: $lnk" -ForegroundColor Green
+}
 Write-Host "Start it from the shortcut, or run:  .venv\Scripts\python -m studio"

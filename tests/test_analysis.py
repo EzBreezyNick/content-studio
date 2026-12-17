@@ -70,3 +70,22 @@ def test_mcp_tools_registered():
     names = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
     assert {"transcribe_clip", "talk_cut_list", "find_action_moments", "view_moment", "get_shoot",
             "render_edit", "save_edit", "recipe_from_cut_list"} <= names
+
+
+def test_vocab_fix_is_conservative():
+    from studio.analysis.transcribe import fix_vocabulary
+    words = W("enjoy the i8 at sima this year") + W("shout out Beamer Network", 3)
+    words += W("if you want to attempt one", 6)
+    segs = [{"start": 0, "end": 10, "text": " ".join(w["word"] for w in words)}]
+    fix_vocabulary(words, segs, ["SEMA", "Bimmer Network", "a tenth", "i8"])
+    text = " ".join(w["word"] for w in words)
+    assert "SEMA" in text and "Bimmer Network" in text
+    assert "attempt one" in text
+    assert "SEMA" in segs[0]["text"]
+
+
+def test_shoot_grid(tmp_path, samples):
+    from studio.analysis.action import shoot_grid
+    items = [(f"#{i} {p.name}", p, 1.0) for i, p in enumerate(v for k, v in samples.items() if k != "music")]
+    g = shoot_grid(items, tmp_path / "g.jpg", cols=3)
+    assert g.exists() and g.stat().st_size > 2000

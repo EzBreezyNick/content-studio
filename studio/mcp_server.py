@@ -31,7 +31,7 @@ mcp = FastMCP("content-studio", instructions=(
     "Content Studio is Breezy's footage library and editing toolbox. Raw shoots live in Dropbox "
     "(often online-only: use shoot_status/get_shoot before analysing). Finished videos go to the X10 drive. "
     "Talk mode (speech): transcribe_clip -> talk_cut_list -> review for story -> show the cut list for approval. "
-    "Action mode (riding, cars, travel): find_action_moments -> view_moment to look -> choose. "
+    "Action mode (riding, cars, travel): view_shoot -> find_action_moments -> view_moment to look -> choose. "
     "Build the edit in DaVinci Resolve Studio when its tools are available; otherwise save_edit + render_edit. "
     "Never move, rename or delete source footage."
 ))
@@ -127,8 +127,8 @@ def shoot_status(folder: str) -> str:
 
 @mcp.tool()
 def get_shoot(folder: str) -> str:
-    """Make a Dropbox shoot folder available offline so it can be analysed and edited. Ask the user first
-    if bytes_to_download from shoot_status is large. Dropbox downloads in the background."""
+    """Download a Dropbox shoot folder to this PC so it can be analysed and edited. Ask the user first
+    if bytes_to_download from shoot_status is large. Returns when the files are local."""
     return json.dumps(shoots.get_shoot(Path(folder)))
 
 
@@ -168,9 +168,10 @@ def talk_cut_list(media_id: int) -> str:
 
 @mcp.tool()
 def find_action_moments(folder: str = "", media_ids: list[int] | None = None, window_seconds: float = 3.0,
-                        top: int = 20, per_clip: int = 3) -> str:
-    """Rank the most energetic moments (motion + sound) across a shoot. Use view_moment to look at the
-    best ones before choosing; high energy is not the same as a good shot."""
+                        top: int = 20, per_clip: int = 1) -> str:
+    """Shortlist the best-looking moments across a shoot: sharp, steady, well exposed, with real movement.
+    This cannot see WHAT is in the shot. Always look (view_shoot for the overview, view_moment for
+    candidates) before choosing: an empty hall can score well, a great car close-up can score low."""
     conn = _conn()
     if folder and not media_ids:
         _refresh(conn, Path(folder))
@@ -205,6 +206,27 @@ def view_moment(media_id: int, start: float, end: float) -> Image:
     dest = _settings.home / "cache" / "strips" / f"{row['fingerprint']}_{start:.1f}_{end:.1f}.jpg"
     if not dest.exists():
         action.contact_strip(Path(row["path"]), start, end, dest)
+    return Image(path=str(dest))
+
+
+@mcp.tool()
+def view_shoot(folder: str, max_clips: int = 30) -> Image:
+    """See the whole shoot at once: one labelled frame (media id + file) from the middle of each clip.
+    The cheapest way to know what a shoot contains before choosing moments."""
+    conn = _conn()
+    rows = conn.execute(
+        """SELECT id, filename, path, duration_s, fingerprint, availability FROM media_files
+           WHERE media_type='video' AND missing=0 AND path LIKE ? ORDER BY path LIMIT ?""",
+        (str(Path(folder)) + "%", max_clips)).fetchall()
+    items = [(f"#{r['id']} {r['filename']}", Path(r["path"]), (r["duration_s"] or 2) / 2) for r in rows
+             if storage.availability(Path(r["path"])) != storage.CLOUD_ONLY]
+    if not items:
+        raise ValueError("No local clips in that folder. Scan it (add_footage_folder) and get_shoot first.")
+    import hashlib
+    key = hashlib.sha1("|".join(r["fingerprint"] or r["path"] for r in rows).encode()).hexdigest()[:12]
+    dest = _settings.home / "cache" / "grids" / f"{key}.jpg"
+    if not dest.exists():
+        action.shoot_grid(items, dest)
     return Image(path=str(dest))
 
 

@@ -43,15 +43,32 @@ def _attrib(folder: Path, flags: list[str]) -> None:
         raise RuntimeError(res.stderr or res.stdout)
 
 
-def get_shoot(folder: Path) -> dict:
-    """Ask the sync app to keep this folder on the PC (downloads it in the background)."""
+def get_shoot(folder: Path, progress=None) -> dict:
+    """Bring a shoot onto this PC.
+
+    First pins the folder ("always keep on this device"). Dropbox does not always act on that, so any
+    file still online-only is then read through once, which makes the sync app download it. Reading
+    never changes the file.
+    """
     folder = Path(folder)
-    _attrib(folder, ["+P", "-U"])
+    try:
+        _attrib(folder, ["+P", "-U"])
+    except RuntimeError:
+        pass
+    for p in sorted(folder.rglob("*")):
+        if p.is_file() and media_type_for(p) and storage.availability(p) == storage.CLOUD_ONLY:
+            with open(p, "rb") as f:
+                while f.read(8 << 20):
+                    pass
+            if progress:
+                progress(p)
     return summary(folder)
 
 
 def free_shoot(folder: Path) -> dict:
-    """Ask the sync app to make this folder online-only again (frees disk space, keeps the cloud copy)."""
+    """Ask the sync app to make this folder online-only again (frees disk space, keeps the cloud copy).
+
+    If Dropbox ignores this, use Dropbox's own right-click "Make online-only" on the folder."""
     folder = Path(folder)
     _attrib(folder, ["-P", "+U"])
     return summary(folder)

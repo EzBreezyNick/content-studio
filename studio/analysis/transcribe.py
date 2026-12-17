@@ -71,7 +71,7 @@ def model_id() -> str:
 
     dev, compute, name = device()
     vh = hashlib.sha1("|".join(vocabulary()).encode()).hexdigest()[:8]
-    return f"faster-whisper:{name}:{compute}:vocab-{vh}"
+    return f"faster-whisper:{name}:{compute}:fix-{vh}"
 
 
 def extract_audio(src: Path, dest: Path) -> Path:
@@ -108,7 +108,6 @@ def transcribe(path: Path, language: str | None = None) -> dict:
         segments, info = model.transcribe(
             str(wav), language=language, word_timestamps=True, vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 300}, condition_on_previous_text=False,
-            hotwords=", ".join(vocabulary()),
         )
         segs, words = [], []
         for s in segments:
@@ -116,8 +115,52 @@ def transcribe(path: Path, language: str | None = None) -> dict:
             for w in s.words or []:
                 words.append({"start": round(w.start, 3), "end": round(w.end, 3), "word": w.word.strip(),
                               "p": round(w.probability, 3)})
+    fix_vocabulary(words, segs, vocabulary())
     return {"language": info.language, "duration": round(info.duration, 3), "model": f"{name}:{compute}:{dev}",
             "segments": segs, "words": words}
+
+
+def _n(s: str) -> str:
+    return "".join(ch for ch in s.lower() if ch.isalnum())
+
+
+def fix_vocabulary(words: list[dict], segments: list[dict], vocab: list[str], threshold: float = 0.75) -> int:
+    """Correct misheard spellings of known names after transcription.
+
+    Biasing Whisper with a vocabulary prompt made it invent phrases ("attempt one" -> "a tenth"), so we
+    transcribe neutrally and only replace word runs that already sound almost the same as a known term
+    ("sima" -> "SEMA", "Beamer Network" -> "Bimmer Network"). Terms under 4 letters are never forced.
+    """
+    from difflib import SequenceMatcher
+
+    fixes = 0
+    for term in sorted(vocab, key=lambda t: -len(t.split())):
+        parts = term.split()
+        k, target = len(parts), _n(term)
+        if len(target) < 4:
+            continue
+        for i in range(len(words) - k + 1):
+            run_ = words[i:i + k]
+            heard = _n("".join(w["word"] for w in run_))
+            if not heard or heard == target:
+                continue
+            if heard[0] != target[0] and not (heard[0] in "bp" and target[0] in "bp"):
+                continue
+            if SequenceMatcher(None, heard, target).ratio() >= threshold:
+                old = " ".join(w["word"] for w in run_)
+                trail = "".join(ch for ch in run_[-1]["word"] if not ch.isalnum())[-1:] if run_[-1]["word"][-1:] in ".,!?" else ""
+                run_[0]["word"] = term + (trail if k == 1 else "")
+                for w in run_[1:]:
+                    w["word"] = ""
+                if k > 1 and trail:
+                    run_[0]["word"] += trail
+                run_[0]["end"] = run_[-1]["end"]
+                for seg in segments:
+                    if seg["start"] <= run_[0]["start"] < seg["end"] + 0.01:
+                        seg["text"] = seg["text"].replace(old.strip(" .,!?"), term, 1)
+                fixes += 1
+    words[:] = [w for w in words if w["word"]]
+    return fixes
 
 
 def as_text(t: dict, max_chars: int = 20000) -> str:

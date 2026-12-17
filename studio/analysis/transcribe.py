@@ -19,7 +19,7 @@ from ..probe import run
 
 # Words Whisper should spell right. Extend in <data dir>/vocabulary.txt (one term per line).
 DEFAULT_VOCAB = [
-    "SEMA", "Driven Studios", "Young Breezy World", "Sick Air", "BMW", "i8", "M3", "M4", "B58", "S58",
+    "SEMA", "Driven Studios", "Bimmer Network", "Dynamic Auto Works", "Young Breezy World", "Sick Air", "BMW", "i8", "M3", "M4", "B58", "S58",
     "Porsche", "GT3", "Mercedes-AMG", "Audi", "Toyota Supra", "Honda", "Subaru", "LS swap", "turbo",
     "wheel horsepower", "dyno", "widebody", "coilovers", "booth", "GoPro", "DJI", "snowboarding",
 ]
